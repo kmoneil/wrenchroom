@@ -47,7 +47,7 @@ from typing import TYPE_CHECKING, ClassVar
 import numpy as np
 from build123d import Shape
 from build123d.topology import downcast
-from manifold3d import Error, Manifold, Mesh64
+from manifold3d import Manifold, ManifoldError, Mesh64, OpType
 from OCP.Bnd import Bnd_Box
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Surface
@@ -356,7 +356,7 @@ class MeshEngine(Engine):
         kept = [lump for lump in lumps if self.inside_both(lump, first, second)]
         if not kept:
             return None
-        whole = kept[0] if len(kept) == 1 else Manifold.compose(kept)
+        whole = kept[0] if len(kept) == 1 else Manifold.batch_boolean(kept, OpType.Add)
         mesh = whole.to_mesh()
         vertices = np.asarray(mesh.vert_properties, dtype=float)[:, :3]
         triangles = np.asarray(mesh.tri_verts, dtype=np.int64)
@@ -741,12 +741,12 @@ def _manifold(vertices: np.ndarray, triangles: np.ndarray) -> Manifold | None:
     mesh = Mesh64(
         vert_properties=np.ascontiguousarray(vertices),
         tri_verts=np.ascontiguousarray(triangles.astype(np.uint64)),
-    )
-    mesh.merge()  # faces share edge nodes by position; weld them into one solid
-    manifold = Manifold(mesh)
-    if manifold.status() != Error.NoError or manifold.volume() <= 0:
+    ).merge()  # faces share edge nodes by position; weld them into one solid (a copy)
+    try:
+        manifold = Manifold(mesh)
+    except ManifoldError:  # not closed, or not the surface of a solid
         return None
-    return manifold
+    return manifold if manifold.volume() > 0 else None  # one wound inside out reads as < 0
 
 
 def mended_mesh(
@@ -1102,15 +1102,15 @@ def _segments(radius: float) -> int:
 def _cylinder(radius: float, height: float) -> Manifold:
     """A cylinder on +Z from 0 to ``height``, its polygon drawn round the circle."""
     sides = _segments(radius)
-    return Manifold.cylinder(height, radius / math.cos(math.pi / sides), circular_segments=sides)
+    return Manifold.cylinder(height, radius / math.cos(math.pi / sides), quality=sides)
 
 
 @lru_cache(maxsize=1024)
 def _ring(inner: float, outer: float, height: float) -> Manifold:
     """A ring on +Z from 0 to ``height``: outer drawn round, bore drawn inside."""
-    bore = Manifold.cylinder(
-        height + 2 * _BORE_OVERRUN, inner, circular_segments=_segments(inner)
-    ).translate((0.0, 0.0, -_BORE_OVERRUN))
+    bore = Manifold.cylinder(height + 2 * _BORE_OVERRUN, inner, quality=_segments(inner)).translate(
+        (0.0, 0.0, -_BORE_OVERRUN)
+    )
     return _cylinder(outer, height) - bore
 
 
