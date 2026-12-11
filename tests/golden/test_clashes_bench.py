@@ -27,10 +27,13 @@ TWICE = "one fastener drawn twice"
 DEEP = "deeper than a knurl: no hole drawn for the insert?"
 TRAP = "its trap: a press fit, or a clash to fix"
 #: hosted's insert in its pocket (issue #158): set in, 12.06 mm^3, and no clash. And
-#: pushed's, as long as a fixed thread comes (issue #178), 43.93.
+#: pushed's, as long as a fixed thread comes (issue #178), 43.93. And rubber's well
+#: nut, its wall round its body against its flange, short of its middle (issue #255),
+#: pi (3.95^2 - 3.75^2) 2 = 9.68.
 SET_IN = [
     ("hosted_pocket_insert", "hosted_pocket_block", 12.1, None, None),
     ("pushed_stout_insert", "pushed_block", 43.9, None, None),
+    ("rubber_well_nut", "rubber_wall", 9.7, None, None),
 ]
 
 
@@ -73,7 +76,7 @@ def test_the_bench_s_clashes_are_the_two_drawn_for_them(bench_dir, bench_model, 
     # its snug nut, each a clash, the bench's sidecar allows.
     assert set_in(found) == SET_IN
     assert found.lines()[-1] == (
-        "NOTE 2 inserts set into their parts, no clashes "
+        "NOTE 3 inserts set into their parts, no clashes "
         "(wrenchroom clashes --with-inserts lists them)"
     )
     # The cells whose threads sit in holes at their minor or a tap drill: none.
@@ -141,7 +144,7 @@ def test_with_every_boolean_failing_the_edges_bench_s_clashes_are_still_told(
     The two it can't tell are press_fit's rods, 0.03 into their block: no point of
     that is deeper than a mesh may stand off its surface, so nothing can be asked
     of the solids, and with no boolean there is no measure. hosted's insert is
-    still set into its pocket, and pushed's into its hole.
+    still set into its pocket, pushed's into its hole and rubber's into its wall.
     """
     config = Config.from_dict(edges_sidecar(), source="edges")
     exact = edges_clashes  # measured before any boolean is made to fail

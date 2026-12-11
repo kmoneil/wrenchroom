@@ -22,7 +22,7 @@ A nut or a hex head drawn into the trap that holds it stays a clash, with the wo
 import math
 
 import pytest
-from build123d import Box, Compound, Cylinder, Pos, export_step
+from build123d import Box, Compound, Cylinder, Pos, Rot, export_step
 from click.testing import CliRunner
 
 from test_head_trap import BOLT as HEX_BOLT
@@ -282,6 +282,85 @@ def test_an_insert_with_a_flange_is_measured_on_what_is_in_the_hole():
     flanged = insert() + Pos(0, 0, 0.25) * (Cylinder(3.2, 0.5) - Cylinder(1.5, 1))
     result = clashes([("insert", flanged), ("block", block(4.6))])
     assert (said(result.found), said(result.set_in)) == ([], [("insert", "block", 12.1, None)])
+
+
+# ---------------------------------------------------------------------------
+# A flanged insert's body (issue #255).
+# ---------------------------------------------------------------------------
+
+#: An M4 rubber well nut, its axis given, so the frame stays +z with the model
+#: turned over and the flange comes at either end of it.
+WELL = {"parts": "insert*", "kind": "insert", "size": "M4", "axis": [0, 0, 1]}
+
+
+def well_nut():
+    """An M4 well nut: an 11 mm flange 1.4 thick on z = 0, a 7.9 mm body 10 long under
+    it, bored 4. The body is 0.72 of the flange across, which isn't its widest region."""
+    flange = Pos(0, 0, 0.7) * Cylinder(5.5, 1.4)
+    return flange + Pos(0, 0, -5) * Cylinder(3.95, 10) - Cylinder(2, 30)
+
+
+def panel(hole, top=0.0):
+    """A panel 2 thick, its top at ``top``, a hole ``hole`` across through it."""
+    return Pos(0, 0, top - 1) * Box(40, 40, 2) - Cylinder(hole / 2, 40)
+
+
+#: A tile drawn 3 mm up over the body's free end, at z = -10.
+TILE = Pos(0, 0, -12) * Box(16, 16, 10)
+
+
+def well(parts, engine="mesh", up=True):
+    turned = [(name, shape if up else Rot(180, 0, 0) * shape) for name, shape in parts]
+    return clashes(turned, (WELL,), engine=engine)
+
+
+@pytest.mark.parametrize("up", [True, False], ids=["flange-up", "flange-down"])
+def test_a_flanged_insert_s_body_past_its_panel_is_measured(engine, up):
+    # The tile is 3 mm over the body's end: pi (3.95^2 - 2^2) 3 = 109.35 mm^3. Only
+    # the flange was measured, the widest region, and the body was passed over as a
+    # thread in its hole; nothing was said. A heat-set insert's was always a clash.
+    # The panel is round the body against the flange, its hole 0.9 of the body: a
+    # skin 0.4 thick, pi (3.95^2 - 3.55^2) 2 = 18.85 mm^3, 0.19 of the body's
+    # cylinder. Set in, though it is nowhere near the insert's middle, at z = -4.3.
+    parts = [("insert", well_nut()), ("panel", panel(7.1)), ("tile", TILE)]
+    result = well(parts, engine, up)
+    assert said(result.found) == [("insert", "tile", 109.4, None)]
+    assert said(result.set_in) == [("insert", "panel", 18.8, None)]
+    assert result.exit_code == 1
+
+
+@pytest.mark.parametrize("up", [True, False], ids=["flange-up", "flange-down"])
+def test_a_panel_drawn_round_a_flanged_insert_s_body_for_its_screw_alone_is_a_clash(engine, up):
+    # A hole 4.5 across, for the screw: the panel takes up 1 - (4.5 / 7.9)^2 = 0.68 of
+    # the body, pi (3.95^2 - 2.25^2) 2 = 66.2 mm^3. No hole drawn for the insert.
+    result = well([("insert", well_nut()), ("panel", panel(4.5))], engine, up)
+    assert said(result.found) == [("insert", "panel", 66.2, DEEP)]
+    assert result.set_in == ()
+
+
+@pytest.mark.parametrize("up", [True, False], ids=["flange-up", "flange-down"])
+def test_a_part_round_a_flanged_insert_s_free_end_only_is_the_next_part_along(up):
+    # The same panel, its hole 0.9 of the body, round the body's last 2 mm, against
+    # nothing: no panel it goes through to its flange.
+    result = well([("insert", well_nut()), ("plate", panel(7.1, top=-8.0))], up=up)
+    assert said(result.found) == [("insert", "plate", 18.8, None)]
+    assert result.set_in == ()
+
+
+@pytest.mark.parametrize("up", [True, False], ids=["flange-up", "flange-down"])
+def test_a_part_over_a_flanged_insert_s_flange_is_a_clash(up):
+    # A cover 0.5 down into the flange's face, the screw's hole in it: pi (5.5^2 -
+    # 2.25^2) 0.5 = 39.6 mm^3. It reaches the flange from the other side.
+    cover = Pos(0, 0, 0.9 + 5) * Box(40, 40, 10) - Cylinder(2.25, 40)
+    result = well([("insert", well_nut()), ("panel", panel(7.9)), ("cover", cover)], up=up)
+    assert said(result.found) == [("insert", "cover", 39.6, None)]
+    assert result.set_in == ()
+
+
+def test_a_well_nut_drawn_against_its_panel_and_clear_of_all_else_is_no_clash():
+    # The panel's hole is the body's own 7.9: they touch, and share nothing.
+    result = well([("insert", well_nut()), ("panel", panel(7.9))])
+    assert (result.found, result.set_in) == ((), ())
 
 
 # ---------------------------------------------------------------------------

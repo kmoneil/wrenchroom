@@ -944,10 +944,16 @@ def rubber():
     (issue #29). The well nut is a fixed thread: it holds itself, takes no tool,
     and pairs with the screw, which turns with its 2.5 mm key in open air. Read as
     a hex nut by its name, it used to "turn" with spanner-7, which can't grip it.
+
+    Its body is a maker's M4's, 7.9 across under the 11 mm flange, 0.72 of it, and
+    the wall's hole is drawn 7.5, gripping it: the wall is round the body against
+    the flange, short of the nut's middle, and the nut is set into it, 9.7 mm^3
+    (issue #255). With only the flange measured, its widest region, the body was
+    passed over as a thread in its hole, and a part drawn into it was never told.
     """
-    wall = Pos(0, 0, -1) * (Box(80, 80, 2) - Cylinder(4.5, 2))
+    wall = Pos(0, 0, -1) * (Box(80, 80, 2) - Cylinder(3.75, 2))
     flange = Pos(0, 0, 0.75) * (Cylinder(5.5, 1.5) - Cylinder(2, 1.5))
-    body = Pos(0, 0, -5) * (Cylinder(4.4, 10) - Cylinder(2, 10))
+    body = Pos(0, 0, -5) * (Cylinder(3.95, 10) - Cylinder(2, 10))
     panel = Pos(0, 0, 3) * (Box(80, 80, 3) - Cylinder(2.2, 3))
     screw = Pos(0, 0, -1.5) * Cylinder(2, 12) + Pos(0, 0, 5.6) * Cylinder(3.8, 2.2)
     return [("wall", wall), ("well_nut", flange + body), ("panel", panel), ("screw", screw)]
