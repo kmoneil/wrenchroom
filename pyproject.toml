@@ -49,10 +49,12 @@ classifiers = [
 # route the spec allowed) was twice as fast and missed 10 real hits, each a probe lying
 # wholly inside a plate, which a surface BVH cannot see. trimesh was here only for that
 # route and has gone with it. The full reasoning is in src/wrenchroom/engine/mesh.py.
+# 4.0 at least: 4.0 changed what welding a mesh and reading it into a solid do, and
+# under 3.x's an install that pulled 4.0 met no closed part at all.
 dependencies = [
   "build123d>=0.13",
   "click>=8.5",
-  "manifold3d>=3.5",
+  "manifold3d>=4.0",
   "numpy>=2.5",
   "pyyaml>=6.0",
 ]

@@ -83,6 +83,13 @@ def test_a_closed_mesh_needs_no_fill():
     assert (mesh.volume(), holes) == (pytest.approx(1 / 6), [])
 
 
+def test_a_mesh_wound_inside_out_is_no_solid():
+    # Closed, every face wound inward: manifold3d 4.0 reads it, at a volume of -1/6.
+    # No solid, and with no hole there is nothing to fill.
+    vertices = np.vstack([CORNERS[face] for face in FACES[:, ::-1]])
+    assert _filled(vertices, np.arange(len(vertices)).reshape(-1, 3)) is None
+
+
 # ---------------------------------------------------------------------------
 # A face OCP won't mesh: split, then meshed.
 # ---------------------------------------------------------------------------
