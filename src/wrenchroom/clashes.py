@@ -34,7 +34,8 @@ own nut.
   a hole drawn smaller than its knurl, so overlapping the part it is melted into is
   what it is drawn to do. It is counted apart (:func:`_share`), and a clash only
   where the part is over one end of it, or takes up more of it than a hole drawn
-  for an insert leaves.
+  for an insert leaves. A flanged one (a well nut, a rivnut) is measured body and
+  all, and set into the panel round its body against its flange (issue #255).
 """
 
 from __future__ import annotations
@@ -85,6 +86,10 @@ TWICE_HINT = "one fastener drawn twice"
 #: threads is 0.01 to 0.05 in over that sheet's. An insert drawn to it reads as one
 #: with no hole drawn for it.
 SET_IN_SHARE = 0.3
+
+#: How near a flanged insert's flange a part round its body reaches, mm, to be the
+#: panel it is set through, drawn against the flange (issue #255).
+SEAT_SLACK = 0.05
 
 #: What a clash of a nut or a hex head with the trap that holds it is said to be:
 #: ``check``'s own note of it (issue #93).
@@ -146,12 +151,17 @@ class Clash:
 
 @dataclass(frozen=True)
 class Along:
-    """An insert's axis, and where along it its two ends are, mm from the origin."""
+    """An insert's axis, and where along it its two ends are, mm from the origin.
+
+    A flanged one's ``body`` runs from where it meets the flange to its free end,
+    mm along the same axis (issue #255); None for an insert with no flange.
+    """
 
     origin: tuple[float, float, float]
     direction: tuple[float, float, float]
     low: float
     high: float
+    body: tuple[float, float] | None = None
 
 
 def _no_trap() -> str | None:
@@ -528,9 +538,11 @@ def _share(insert: Along, overlap: PartOverlap) -> float | None:
     skin of it. The overlap's own extent says both things. Along the insert's
     axis, it runs past the insert's middle: a part over one end only (the next
     part along, drawn into the insert's face) is one the insert runs into, not one
-    it sits in. And of the insert's own cylinder along that length, its radius the
-    overlap's, the overlap is this share: a hole 0.9 of the insert across leaves
-    0.19 of it, one drawn for the screw alone, half.
+    it sits in. A flanged insert's panel is round its body against its flange,
+    however thin, and needn't reach its middle (:func:`_against_flange`). And of
+    the insert's own cylinder along that length, its radius the overlap's, the
+    overlap is this share: a hole 0.9 of the insert across leaves 0.19 of it, one
+    drawn for the screw alone, half.
     """
     points = overlap.corners()
     if not len(points):
@@ -540,9 +552,23 @@ def _share(insert: Along, overlap: PartOverlap) -> float | None:
     along = out @ direction
     radius = np.linalg.norm(out - np.outer(along, direction), axis=1).max()
     low, high = along.min(), along.max()
-    if not low < (insert.low + insert.high) / 2 < high:
+    if not (low < (insert.low + insert.high) / 2 < high or _against_flange(insert, low, high)):
         return None
     return overlap.volume / (math.pi * radius**2 * (high - low))
+
+
+def _against_flange(insert: Along, low: float, high: float) -> bool:
+    """Whether an overlap from ``low`` to ``high`` along an insert runs from its flange.
+
+    A well nut, a rivnut or a press nut goes through a panel up to its flange, and
+    the panel is round its body there however thin it is, short of its middle
+    (issue #255). A part over its free end only is the next part along, as ever.
+    """
+    if insert.body is None:
+        return False
+    seat, end = insert.body
+    flange_side = high if end < seat else low
+    return abs(flange_side - seat) <= SEAT_SLACK
 
 
 def _drawn_twice(a: Part, b: Part, engine: Engine, state: str | None) -> Clash | None:

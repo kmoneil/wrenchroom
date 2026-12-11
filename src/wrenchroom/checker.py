@@ -559,7 +559,7 @@ def _measuring(
                     Part(fastener.name, region),
                     Part(fastener.name, past_thread),
                     gland=not fastener.socket_allowed,
-                    insert=Along(frame.origin, frame.direction, *ends)
+                    insert=Along(frame.origin, frame.direction, *ends, _flanged_body(frame))
                     if fastener.kind is Kind.INSERT
                     else None,
                     trap=trapped_in,
@@ -2129,15 +2129,22 @@ def _measured(frame: _Frame, fastener: Fastener, toward: Vec | None = None) -> t
     of a bore, along the bore's length: a cap nut's bore is blind, and its dome's
     top is measured. The widest region alone would miss a hex on a flange wider
     than it by a third, the hex alone a flange. A set screw is all thread: its
-    core (:func:`_set_core`).
+    core (:func:`_set_core`). An insert has no thread outside it, only a knurl in
+    its hole, which whether it is set in judges (issue #158): all of it is
+    measured, a well nut's or a rivnut's body past its panel as its flange is
+    (issue #255).
     """
     if fastener.kind is Kind.SCREW and fastener.head is Head.SET:
         core = _set_core(frame, fastener)
         return core, core
-    hex_low, hex_high = _band(frame.projections, frame.radials, frame.flats)
-    wide_low, wide_high = _band(frame.projections, frame.radials)
-    low, high = min(hex_low, wide_low), max(hex_high, wide_high)
-    region = _head_region(frame, fastener, (low, high), toward)
+    if fastener.kind is Kind.INSERT:
+        low, high = min(frame.projections), max(frame.projections)
+        region = frame.part.shape
+    else:
+        hex_low, hex_high = _band(frame.projections, frame.radials, frame.flats)
+        wide_low, wide_high = _band(frame.projections, frame.radials)
+        low, high = min(hex_low, wide_low), max(hex_high, wide_high)
+        region = _head_region(frame, fastener, (low, high), toward)
     if region is None:
         if fastener.kind is Kind.NUT and toward is not None:  # to its free end (#123)
             if _dot(toward, frame.direction) > 0:
@@ -2157,6 +2164,23 @@ def _measured(frame: _Frame, fastener: Fastener, toward: Vec | None = None) -> t
     under = Plane(origin=frame.point_at(bore_low - 1.0), z_dir=frame.direction)
     thread = Solid.make_cylinder(frame.bore * _THREAD_REACH, bore_high - bore_low + 2.0, under)
     return region, cut(region, thread) or region
+
+
+def _flanged_body(frame: _Frame) -> tuple[float, float] | None:
+    """A flanged insert's body: where it meets the flange, and its free end, along its axis.
+
+    The flange is its widest region (:func:`_band`), at one of its ends; the body,
+    the rest, under 0.75 of the flange across: a well nut's, a rivnut's, a press
+    nut's. The panel it is set through lies round its body against the flange
+    (issue #255). None for an insert with no flange, as wide its whole length.
+    """
+    low, high = min(frame.projections), max(frame.projections)
+    flange_low, flange_high = _band(frame.projections, frame.radials)
+    if flange_high >= high - _ON and flange_low > low + _ON:
+        return flange_low, low
+    if flange_low <= low + _ON and flange_high < high - _ON:
+        return flange_high, high
+    return None
 
 
 def _bore_extent(frame: _Frame) -> tuple[float, float] | None:

@@ -711,7 +711,9 @@ every run, and every report says it wasn't looked for.
   sound solids in one place, a fastener drawn twice, and an invalid part's clash
   with any part not drawn in its place.
 - **A fastener is measured past its thread**, as a fastener drawn into a part is
-  (issue #63): a screw's head, a nut's body less its bore's thread. A screw in a
+  (issue #63): a screw's head, a nut's body less its bore's thread, an insert all
+  of it but its bore's thread, a well nut's or a rivnut's body as well as its
+  flange (issue #255). A screw in a
   hole drawn at its tap drill or its minor diameter, a bolt in a nut bored at its
   minor, is no clash. Nor is a fastener with its pair, its `mates` or its own
   pieces, or an ignored part (`--with-ignored` measures those too). Its pair is the
@@ -735,9 +737,12 @@ every run, and every report says it wasn't looked for.
   `wrenchroom clashes --with-inserts` lists them, a `SET` line each. An insert is
   set into a part that is round its middle and takes up no more than 0.3 of the
   insert's own cylinder along the length the two share: a hole 0.84 of the insert
-  across, or more. Makers' holes are 0.86 to 0.93 of their inserts, inch and metric
-  (4.0 for a 4.6 M3, 4.4 for a 5.0, 10.2 for an 11.1 M8; PEM's 0.158 in for a 0.179
-  `#4-40`). It is still a clash where the part is
+  across, or more. A flanged insert, a well nut, a rivnut or a press nut, goes
+  through a panel up to its flange: the part round its body and against its flange
+  (to 0.05 mm) is the one it is set into, however thin, though it is nowhere near
+  the insert's middle (issue #255). Makers' holes are 0.86 to 0.93 of their
+  inserts, inch and metric (4.0 for a 4.6 M3, 4.4 for a 5.0, 10.2 for an 11.1 M8;
+  PEM's 0.158 in for a 0.179 `#4-40`). It is still a clash where the part is
   over one end of it only (the next part along, drawn into its face), where the
   other is a fastener, and where the part takes up more: a hole drawn for the screw
   alone is 0.68 to 0.81 of an insert, and reads `deeper than a knurl: no hole drawn
